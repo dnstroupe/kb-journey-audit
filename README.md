@@ -5,7 +5,7 @@
 
 [![Dashboard overview showing journey KPIs and the VPN and payroll diagnoses](assets/dashboard-preview.png)](https://dnstroupe.github.io/kb-journey-audit/dashboard/)
 
-Start with **Two journeys, same phrase.**. Two employees searched for “change bank details” on January 7. One tried “direct deposit” six minutes later. The other filed a same-topic ticket after 30 minutes. Use the VPN diagnosis to inspect the matched touch behind each attributed ticket. To run the dashboard locally, serve the repository with `python3 -m http.server 8000` and open `http://localhost:8000/dashboard/`. Its JSON comes from [the PostgreSQL export](sql/dashboard_data.sql). CI reruns the queries and checks the published dataset against the export.
+Start with **Two journeys, same phrase.** Two employees searched for “change bank details” on January 7. One tried “direct deposit” six minutes later. The other filed a same-topic ticket after 30 minutes. Use the VPN diagnosis to inspect the matched touch behind each attributed ticket. To run the dashboard locally, serve the repository with `python3 -m http.server 8000` and open `http://localhost:8000/dashboard/`. Its JSON comes from [the PostgreSQL export](sql/dashboard_data.sql). CI reruns the queries and checks the published dataset against the export.
 
 An employee searches for “change bank details.” The KB has a direct deposit article. Search returns nothing. Six minutes later the employee tries “direct deposit” and finds it. A page-view report sees a successful visit. This audit also sees the work it took to get there.
 
@@ -18,7 +18,7 @@ An employee searches for “change bank details.” The KB has a direct deposit 
 | Which articles and age groups concentrate post-view tickets within IT and HR? | One viewed journey assigned to its last viewed article | Choose articles for a content review. |
 | When employees leave without opening an article, did search return nothing or did they pass over the results? Which departments then contacted support? | One no-view journey | Decide whether to investigate retrieval, result labels, or something outside the KB. |
 
-**Metric contract.** The “false deflection rate” is a proxy: journeys with a same-topic ticket within four hours after a view divided by eligible viewed journeys. The dashboard calls it **Ticket after article view**. A click records a view. Time on page gives context, not proof of reading. No ticket means no observed ticket in that window. Employees may solve the problem, abandon it, call someone, or file later. To measure tickets actually avoided, collect task-success evidence and compare ticket rates with an appropriate control or phased rollout.
+**Metric contract.** The “false deflection rate” is a proxy: journeys with a same-topic ticket within four hours after a view divided by eligible viewed journeys. The dashboard calls it **Ticket after view**. A click records a view. Time on page gives context, not proof of reading. No ticket means no observed ticket in that window. Employees may solve the problem, abandon it, call someone, or file later. To measure tickets actually avoided, collect task-success evidence and compare ticket rates with an appropriate control or phased rollout.
 
 ### 2. Schema and synthetic data
 
@@ -52,7 +52,7 @@ psql -X -v ON_ERROR_STOP=1 -d kb_journey_audit \
 
 | Query | Result | What I would do with it |
 |---|---|---|
-| 1 · Journey funnel | 10 searched → 9 had results → 8 viewed → 2 filed after viewing. **2/8 = 25%.** | Follow the two reader journeys. The last stage is an escalation. A smaller final bar can be good, provided employees can still reach support. |
+| 1 · Journey funnel | 10 searched → 9 had results → 8 viewed → 2 filed after viewing. **2/8 = 25%.** | Inspect the two ticketed journeys. The dashboard separates escalation from the three search stages. |
 | 2 · Dead-end terms | “change bank details” returned zero results twice. One employee recovered with “direct deposit.” The other filed an HR ticket. | Add the employee phrase to the deposit article’s search terms, then replay both queries. A relevant article already exists. |
 | 3 · Content cohort | The older VPN article had 2 tickets across 4 viewed journeys. The newer direct deposit article had 0/3 and the newer badge article 0/1. | Start the editorial review with VPN. The sample has only one old article, so age, topic and article identity cannot be separated. It shows a cluster, not a trend or proof of causation. |
 | 4 · No-view branch | Operations/pay had one zero-result journey followed by a ticket. People/badge had one journey with results, two searches, no click and no ticket. | Review payroll vocabulary first. Inspect the badge result titles and previews before deciding whether the badge article needs editing. |
@@ -61,26 +61,26 @@ Three of the five tickets matched KB journeys: two after article views and one a
 
 ### 4. What I’d change first
 
-**Review and rewrite the VPN recovery steps first.** Check the current sign-in flow with IT, reproduce the timeout, and put the first recovery action near the top. Include a clear point where someone should contact support.
+**Review the VPN recovery steps.** Check the current sign-in flow with IT, reproduce the timeout, and put the first recovery action near the top. Include a clear point where someone should contact support.
 
 **Fix payroll search vocabulary.** Someone looking for “change bank details” should see “Change your direct deposit.” Keep the familiar phrase in the result preview. For badge replacement, test whether employees can recognize the right result before changing the article.
 
-**Measure the release.** Log the content version and rollout date. Compare equivalent weeks by topic and department and report counts alongside rates. Watch zero-result searches for the payroll phrase, successful reformulations, and same-topic tickets per eligible VPN view. Pair those measures with a short task-success check and time to reach support. A lower ticket count means little if the fix made help harder to find.
+**Measure the release.** Log the content version and rollout date. Compare equivalent weeks by topic and department and report counts alongside rates. Watch zero-result searches for the payroll phrase, successful reformulations, and same-topic tickets per eligible VPN view. Propose a payroll task-completion check: ask employees to find the instructions and complete a direct-deposit change in a test environment. The synthetic fixture measures search activity and ticket attribution. Task completion requires a separate observation. A lower ticket count means little if the fix made help harder to find.
 
-### 5. Figma dashboard wireframe
+### 5. Dashboard and Figma design
 
-**Frame:** Desktop / KB journey audit, 1440 × 1320, vertical Auto Layout. Use 64 px side margins, a 12-column grid with 20 px gutters, and 24 px between sections. Use Inter, 32 px page title, 22 px section headings, 16 px body and 14 px chart labels. Allow vertical growth for wrapped labels and drilldowns.
+The [editable desktop overview](https://www.figma.com/design/G8U6Lcc9NBEJp7df19JyPW/?node-id=5-110) is 1440 × 1780. The [payroll comparison](https://www.figma.com/design/G8U6Lcc9NBEJp7df19JyPW/?node-id=7-110) shows two employees who searched an hour apart on January 7. It illustrates what happened next in each journey.
 
-| Position | Component and default content | Behavior |
-|---|---|---|
-| Header · full width | “After the Search” and “Employee self-service audit.” Show “Synthetic data · Jan 6–9, 2026 · UTC.” | Info control opens the metric contract and four-hour follow-up rule. |
-| Filter bar · full width | Journey start date, employee department, support category, article age, Reset. | Category maps the journey topic to IT or HR, including journeys without tickets. Age options: All, under 180 days, 180+ days, no article viewed. Calculate age at the last view. Filter whole journeys after attribution. |
-| Executive summary · four equal cards | **Search journeys 10**; **Reached an article 80% (8/10)**; **Ticket after article view 25% (2/8)**; **No article viewed 20% (2/10)**. | Counts accompany every percentage. An empty denominator displays “No eligible journeys.” A real zero displays 0%. |
-| Main left · 7 columns | Four aligned horizontal bars: searched 10, results 9, viewed 8, ticket after view 2. Use a common 0–10 count axis. | Keep the first three stages neutral. Label the fourth “Escalation after view” in text. Selecting it opens a filtered diagnostic table. |
-| Main right · 5 columns | Horizontal dot plot of post-view ticket rate by age cohort, grouped by category. Label IT/180+ **2/4**, IT/under 180 **0/1**, HR/under 180 **0/3**. Use a shared 0–100% axis. | No estimated rate for an empty cohort. Reveal article title, age at view and counts on selection or focus. |
-| Diagnostics · full width | Tabs: Search terms, Article review, No-view exits. Default table columns: phrase, zero-result searches, next search reached article, ended then ticketed. | Select a row to inspect a fictional timeline showing search → result count → view → ticket, with elapsed times. Keep unrelated tickets out of the matched timeline. |
-| Footer · full width | “Four-hour follow-up · Same employee and topic · Last eligible touch.” | Link to definitions and the query files. |
+| Section | What to inspect |
+|---|---|
+| Overview | Four journey-based KPIs. Two tickets represent 25% of eight journeys with an article view, or 20% of all ten journeys. Select a card for its event histories. |
+| VPN and payroll diagnoses | Review the VPN recovery steps. Add “change bank details” to payroll search. Filtering out payroll keeps its card in place and explains the empty selection. |
+| Journey explorer | Ribbon widths represent counts. Each outcome shows its share of all selected journeys and opens the corresponding timelines. |
+| Service funnels | Compare searches, results and article openings across IT and HR. Escalation appears separately and uses opened journeys as its denominator. |
+| Article review | One table shows service, age at last view, viewed journeys, tickets after viewing and the suggested action. |
+| Search vocabulary | Inspect zero-result searches, the next observed action and elapsed time. The January 9 “payslip” journey is separate supporting evidence: it returned four results before the employee tried “direct deposit.” |
+| Journey details | Consecutive events show elapsed minutes. A marker identifies the search or view matched to each ticket. The two January 7 timelines sit side by side on desktop and stack on mobile. |
 
-Build reusable components for Filter, KPI card, Chart panel, Diagnostic row and Journey drawer. Add default, selected, keyboard-focus and empty variants. Use text or icons alongside color. Reserve a visible 2 px focus outline and at least 44 px for controls. In the prototype, wire the escalation bar to the two VPN journeys and the payroll term row to its recovered and escalated paths. Escape closes the drawer and returns focus to the triggering control.
+The browser checks cover KPI counts, drilldowns, keyboard focus return, combined filters and reset. At 390 pixels they also verify that “Filed a ticket” and “30 min” fit fully inside the viewport.
 
-**Review task:** Give a reviewer the dashboard and ask, “Which problem would you fix first, and what tells you it’s a search problem or a content problem?” Listen for the distinction before explaining the charts.
+**Review task.** Which article would you investigate first? Which search phrase would you add, and what evidence supports each decision?
