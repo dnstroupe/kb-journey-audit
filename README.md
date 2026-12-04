@@ -3,6 +3,8 @@
 
 [Open the interactive dashboard](https://dnstroupe.github.io/kb-journey-audit/dashboard/) · [Open the editable Figma design](https://www.figma.com/design/G8U6Lcc9NBEJp7df19JyPW/?node-id=1-697) · [Play the Figma prototype](https://www.figma.com/proto/G8U6Lcc9NBEJp7df19JyPW/After-the-Search?node-id=1-697&starting-point-node-id=1%3A697)
 
+[![Editable dashboard overview with journey funnel and article-age cohort plot](assets/dashboard-preview.png)](https://dnstroupe.github.io/kb-journey-audit/dashboard/)
+
 Try **Search terms → change bank details** to compare the recovered search with the ticketed search. The live dashboard supports combined filters; Figma presents individual cohort previews. To run the dashboard locally, serve the repository with `python3 -m http.server 8000` and open `http://localhost:8000/dashboard/`. Its JSON comes from [the PostgreSQL export](sql/dashboard_data.sql). CI reruns the queries and checks the published dataset against the export.
 
 An employee searches for “change bank details.” The KB has a direct deposit article. Search returns nothing. Six minutes later the employee tries “direct deposit” and finds it. A page-view report sees a successful visit. This audit also sees the work it took to get there.
