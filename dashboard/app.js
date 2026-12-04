@@ -18,7 +18,11 @@ function groups(items, key) {
 function show(title, journeys, compare=false) {
   el('heading').textContent=title;
   const body=el('timeline'); body.replaceChildren();
-  body.classList.toggle('compare', compare);
+  const paired=compare && journeys.length===2;
+  body.classList.toggle('compare', paired);
+  const note=el('comparison-note');
+  note.hidden=!paired;
+  note.textContent=paired?'Two different employees searched an hour apart on January 7. These timelines illustrate their next steps. This was not a controlled test.':'';
   for (const j of new Set(journeys)) {
     const panel=node('article');
     panel.append(node('h3',j.department+' · '+j.started_at.slice(0,10)+' · '+j.topic));
@@ -128,7 +132,7 @@ function render(){
   }
   el('cases').replaceChildren(
     diagnosis('Found the article, still needed help',vpn.length?vpnTickets+' of '+vpn.length+' VPN journeys with an article view led to a ticket.':'No VPN article views in this selection.',vpn,'Inspect VPN journeys','Reconnect to the VPN'),
-    diagnosis("The article existed, the phrase couldn't find it",!payroll.length?'No payroll journeys in this selection':cases.length?'“change bank details” returned zero results in '+cases.length+' of '+payroll.length+' payroll journeys.':'No matching zero-result phrase in this selection.',cases,cases.length===2?'Two journeys, same phrase':'Inspect payroll evidence',cases.length===2?'Two journeys, same phrase':'Payroll evidence',true)
+    diagnosis("The article existed, the phrase couldn't find it",!payroll.length?'No payroll journeys in this selection':cases.length?'“change bank details” returned zero results in '+cases.length+' of '+payroll.length+' payroll journeys.':'No matching zero-result phrase in this selection.',cases,cases.length===2?'Two journeys, same phrase.':'Inspect payroll evidence',cases.length===2?'Two journeys, same phrase.':'Payroll evidence',true)
   );
   el('metrics').replaceChildren(...[
     ['Search journeys',String(n),new Set(rows.map(j=>j.employee_id)).size+' employees',rows],

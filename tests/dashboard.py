@@ -26,7 +26,8 @@ with webdriver.Chrome(options=options) as browser:
         one('#close').send_keys(Keys.ESCAPE)
         assert browser.switch_to.active_element == card
     one('#cases section:nth-child(2) button').click()
-    assert one('#heading').text == 'Two journeys, same phrase'
+    assert one('#heading').text == 'Two journeys, same phrase.'
+    assert 'not a controlled test' in one('#comparison-note').text
     assert len(elements('.compare article')) == 2
     assert 'Matched touch for ticket #23' in one('#timeline').text
     assert '+30 min since previous event' in one('#timeline').text
