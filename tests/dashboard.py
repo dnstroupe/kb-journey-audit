@@ -19,6 +19,9 @@ with webdriver.Chrome(options=options) as browser:
     wait = WebDriverWait(browser, 10)
     wait.until(lambda _: len(elements('.metric')) == 4)
     assert [e.text for e in elements('.metric strong')] == ['10', '80%', '25%', '20%']
+    preview = os.environ.get('AUDIT_PREVIEW')
+    if preview:
+        browser.save_screenshot(preview)
     for card, count in zip(elements('.metric'), [10, 8, 2, 2]):
         card.send_keys(Keys.ENTER)
         assert one('#drawer').is_displayed() and len(elements('#timeline h3')) == count
