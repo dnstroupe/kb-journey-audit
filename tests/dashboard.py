@@ -37,7 +37,7 @@ with webdriver.Chrome(options=options) as browser:
         one('#close').click()
     Select(one('#department')).select_by_visible_text('People')
     Select(one('#service')).select_by_visible_text('HR')
-    assert one('#finding').text == 'No journeys match this selection.'
+    assert one('#finding').text == 'No journeys match this selection.', one('#finding').text
     one('[type=reset]').click()
     wait.until(lambda _: elements('.metric strong')[-1].text == '10')
     for width in [390, 720, 1024, 1440]:

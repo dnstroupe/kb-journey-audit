@@ -148,7 +148,7 @@ function render(){
 }
 try{
   const response=await fetch('journeys.json');if(!response.ok)throw Error();
-  data=await response.json();render();el('filters').oninput=render;el('filters').onreset=()=>setTimeout(render,0);
+  data=await response.json();render();el('filters').onchange=render;el('filters').onreset=()=>setTimeout(render,0);
 }catch{el('results').textContent='The audit data could not load. Refresh the page to try again.'}
 
 const railLinks=[...document.querySelectorAll('.rail nav a')];
