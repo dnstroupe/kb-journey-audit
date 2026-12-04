@@ -2,7 +2,7 @@ const el = id => document.getElementById(id);
 const percent = (n, d) => d ? Math.round(100*n/d) + '%' : '—';
 const ageOf = j => j.age_days == null ? 'No article viewed' : j.age_days >= 180 ? '180+ days' : 'Under 180 days';
 const views = ['Search terms','Article review','No-view exits'];
-let tab = views[0];
+let tab = views[1];
 let data;
 function node(tag, text) {
   const n = document.createElement(tag);
@@ -87,8 +87,42 @@ function render(){
   const rows=data.filter(j=>{const day=j.started_at.slice(0,10);return (!el('start').value||day>=el('start').value)&&(!el('end').value||day<=el('end').value)&&[['department',j.department],['service',j.service],['age',ageOf(j)]].every(([k,v])=>el(k).value==='All'||el(k).value===v)});
   const viewed=rows.filter(j=>j.first_view), esc=viewed.filter(j=>j.ticket_after_view), no=rows.filter(j=>!j.first_view), n=rows.length;
   renderMap(rows);
-  el('metrics').replaceChildren(...[['Search journeys',n,'Eligible journeys'],['Reached an article',percent(viewed.length,n),viewed.length+' of '+n+' journeys'],['Ticket after article view',percent(esc.length,viewed.length),esc.length+' of '+viewed.length+' viewed journeys'],['No article viewed',percent(no.length,n),no.length+' of '+n+' journeys']].map(([a,b,c])=>{let card=node('article');card.append(node('span',a),node('strong',b),node('span',c));return card}));
-  el('funnel').replaceChildren(...[['Search started',rows],['Results returned',rows.filter(j=>j.had_results)],['Article viewed',viewed],['Ticket after view',esc]].map(([s,r])=>bar(s,r.length,n,false,()=>show(s,r))));
+  const searches = rows.flatMap(j => j.searches.map((step,i) => ({j,step,next:j.searches[i+1]})));
+  const dead = searches.filter(x=>x.step.result_count===0);
+  const unmatched = rows.filter(j=>!j.ticketed);
+  const ranked = [...groups(viewed,j=>j.title)].sort((a,b)=>rate(b[1])-rate(a[1]));
+  function rate(items){return items.filter(j=>j.ticket_after_view).length/items.length;}
+  el('finding').textContent = n ? esc.length+' of '+viewed.length+' viewed journeys led to a same-topic ticket. '+(esc.length ? 'Start with '+ranked[0][0]+'.' : 'No post-view tickets appear in this selection.') : 'No journeys match this selection.';
+  el('metrics').replaceChildren(...[
+    ['No matched ticket',percent(unmatched.length,n),unmatched.length+' of '+n+' journeys',unmatched],
+    ['Ticket after view',percent(esc.length,viewed.length),esc.length+' of '+viewed.length+' viewed journeys',esc],
+    ['Zero-result searches',percent(dead.length,searches.length),dead.length+' of '+searches.length+' searches',dead.map(x=>x.j)],
+    ['Eligible journeys',String(n),new Set(rows.map(j=>j.employee_id)).size+' employees in scope',rows]
+  ].map(([label,value,note,items])=>{
+    const card=action('',()=>show(label,items));card.className='metric';card.append(node('span',label),node('strong',value),node('small',note));return card;
+  }));
+  el('services').replaceChildren(...['IT','HR'].map(service=>{
+    const group=rows.filter(j=>j.service===service),panel=node('section');
+    panel.append(node('h3',service+' sessions'),node('p',group.length+' eligible journeys'));
+    for(const [label,items] of [['Started in the KB',group],['Opened an article',group.filter(j=>j.first_view)],['Read for 60+ seconds',group.filter(j=>j.searches.some(s=>s.time_on_page_sec>=60))],['Ticket after view',group.filter(j=>j.ticket_after_view)]])
+      panel.append(bar(label,items.length,group.length,false,()=>show(service+' · '+label,items)));
+    return panel;
+  }));
+  el('ranking').replaceChildren(...ranked.map(([title,r])=>bar(title,r.filter(j=>j.ticket_after_view).length,r.length,false,()=>show(title,r))));
+  for(const [index,row] of [...el('ranking').children].entries())row.lastChild.textContent=percent(ranked[index][1].filter(j=>j.ticket_after_view).length,ranked[index][1].length);
+  if(!ranked.length)el('ranking').append(node('p','No articles viewed.'));
+  const searchTable=node('table'),head=searchTable.createTHead().insertRow();
+  for(const name of ['Time (UTC)','Search phrase','Department','Next observed action','Delay']){const h=node('th',name);h.scope='col';head.append(h);}
+  const logs=searchTable.createTBody();
+  for(const {j,step,next} of dead){
+    const tr=logs.insertRow(),ticket=j.tickets[0],time=next?.searched_at||ticket?.created_at;
+    tr.insertCell().textContent=step.searched_at.slice(5,16).replace('T',' ');
+    tr.insertCell().append(action(step.query_text,()=>show(step.query_text,[j])));
+    tr.insertCell().textContent=j.department;
+    tr.insertCell().textContent=next?'Searched “'+next.query_text+'”':ticket?'Filed a ticket':'No further event';
+    tr.insertCell().textContent=time?Math.round((Date.parse(time)-Date.parse(step.searched_at))/60000)+' min':'—';
+  }
+  el('log').replaceChildren(dead.length?searchTable:node('p','No zero-result searches in this selection.'));
   const cohort=[...groups(viewed,j=>j.service+' · '+ageOf(j))];
   el('cohorts').replaceChildren(...cohort.map(([s,r])=>bar(s,r.filter(j=>j.ticket_after_view).length,r.length,true,()=>show(s,r))));
   if(!cohort.length)el('cohorts').append(node('p','No eligible viewed journeys.'));
@@ -115,3 +149,11 @@ try{
   const response=await fetch('journeys.json');if(!response.ok)throw Error();
   data=await response.json();render();el('filters').oninput=render;el('filters').onreset=()=>setTimeout(render,0);
 }catch{el('results').textContent='The audit data could not load. Refresh the page to try again.'}
+
+const railLinks=[...document.querySelectorAll('.rail nav a')];
+function selectSection(){
+  const current=railLinks.filter(a=>document.querySelector(a.hash).getBoundingClientRect().top<innerHeight*.4).pop()||railLinks[0];
+  for(const a of railLinks){if(a===current)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current');}
+}
+window.addEventListener('scroll',selectSection,{passive:true});
+selectSection();
