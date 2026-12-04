@@ -1,8 +1,6 @@
 const el = id => document.getElementById(id);
 const percent = (n, d) => d ? Math.round(100*n/d) + '%' : '—';
 const ageOf = j => j.age_days == null ? 'No article viewed' : j.age_days >= 180 ? '180+ days' : 'Under 180 days';
-const views = ['Search terms','Article review','No-view exits'];
-let tab = views[1];
 let data;
 function node(tag, text) {
   const n = document.createElement(tag);
@@ -17,19 +15,34 @@ function groups(items, key) {
   for (const item of items) { const k=key(item); if(!g.has(k)) g.set(k,[]); g.get(k).push(item); }
   return g;
 }
-function show(title, journeys) {
+function show(title, journeys, compare=false) {
   el('heading').textContent=title;
   const body=el('timeline'); body.replaceChildren();
+  body.classList.toggle('compare', compare);
   for (const j of new Set(journeys)) {
-    body.append(node('h3',j.department+' · '+j.started_at.slice(0,10)+' · '+j.topic));
+    const panel=node('article');
+    panel.append(node('h3',j.department+' · '+j.started_at.slice(0,10)+' · '+j.topic));
     const events=[];
     for(const s of j.searches){
-      events.push([s.searched_at,'“'+s.query_text+'” · '+s.result_count+' results']);
-      if(s.viewed_at) events.push([s.viewed_at,'Opened article · '+s.time_on_page_sec+' seconds on page']);
+      events.push({time:s.searched_at,text:'Searched “'+s.query_text+'” · '+s.result_count+' results',id:s.log_id});
+      if(s.viewed_at) events.push({time:s.viewed_at,text:'Opened article · '+s.time_on_page_sec+' seconds on page',id:s.log_id});
     }
-    for(const t of j.tickets) events.push([t.created_at,'Filed a same-topic support ticket']);
-    const list=node('ol'); events.sort(([a],[b])=>a.localeCompare(b)).forEach(([time,text])=>list.append(node('li',time.slice(11,16)+' UTC · '+text)));body.append(list);
-    if(!j.tickets.length)body.append(node('p','No same-topic ticket matched within four hours.'));
+    for(const t of j.tickets){
+      const touch=events.filter(e=>e.id===t.log_id && e.time<=t.created_at).sort((a,b)=>b.time.localeCompare(a.time))[0];
+      if(touch)touch.match='Matched touch for ticket #'+t.ticket_id+' · four-hour window';
+      events.push({time:t.created_at,text:'Filed a ticket #'+t.ticket_id});
+    }
+    events.sort((a,b)=>a.time.localeCompare(b.time));
+    const list=node('ol');
+    events.forEach((e,i)=>{
+      const li=node('li',e.time.slice(11,16)+' UTC · '+e.text);
+      if(i)li.append(node('small','+'+Math.round((Date.parse(e.time)-Date.parse(events[i-1].time))/60000)+' min since previous event'));
+      if(e.match)li.append(node('b',e.match));
+      list.append(li);
+    });
+    panel.append(list);
+    if(!j.tickets.length)panel.append(node('p','No same-topic ticket matched within four hours.'));
+    body.append(panel);
   }
   if(!journeys.length)body.append(node('p','No matching journeys.'));
   el('drawer').showModal();
@@ -75,10 +88,16 @@ function renderMap(rows) {
       path.setAttribute('stroke', colors[i]);
       path.setAttribute('stroke-width', width);
       svg.append(path);
+      const hit=path.cloneNode(false);
+      hit.setAttribute('stroke','transparent');
+      hit.setAttribute('stroke-width',Math.max(width,16));
+      hit.style.cursor='pointer';
+      hit.onclick=()=>show(labels[i],group);
+      svg.append(hit);
     }
     cursor += width;
     offsets[side] += width;
-    const button = action(labels[i] + ' · ' + group.length, () => show(labels[i], group));
+    const button = action(labels[i] + ' · ' + group.length + ' of ' + rows.length + ' (' + percent(group.length,rows.length) + ')', () => show(labels[i], group));
     button.className = 'endpoint'; button.style.top = (end / 230 * 100) + '%';
     button.disabled = !group.length; map.append(button);
   });
@@ -93,25 +112,49 @@ function render(){
   const ranked = [...groups(viewed,j=>j.title)].sort((a,b)=>rate(b[1])-rate(a[1]));
   function rate(items){return items.filter(j=>j.ticket_after_view).length/items.length;}
   const reversedDates = el('start').value && el('end').value && el('start').value > el('end').value;
-  el('finding').textContent = reversedDates ? 'Choose an end date on or after the start date.' : n && !viewed.length ? 'No journeys in this selection reached an article.' : n ? esc.length+' of '+viewed.length+' viewed journeys led to a same-topic ticket. '+(esc.length ? 'Start with '+ranked[0][0]+'.' : 'No post-view tickets appear in this selection.') : 'No journeys match this selection.';
+  const vpn=viewed.filter(j=>j.topic==='vpn');
+  const payroll=rows.filter(j=>j.topic==='pay');
+  const phrase='change bank details';
+  const cases=payroll.filter(j=>j.searches.some(s=>s.query_text===phrase && s.result_count===0));
+  const vpnTickets=vpn.filter(j=>j.ticket_after_view).length;
+  const recommendations=[];
+  if(vpnTickets)recommendations.push('Review the VPN recovery steps.');
+  if(cases.length)recommendations.push("Add 'change bank details' to payroll search.");
+  el('finding').textContent=reversedDates?'Choose an end date on or after the start date.':!n?'No journeys match this selection.':recommendations.join(' ')||'Review the journeys in this selection.';
+  function diagnosis(label,evidence,items,cta,title,compare=false){
+    const card=node('section');card.classList.toggle('inactive',!items.length);
+    card.append(node('h3',label),node('p',evidence));
+    const button=action(cta,()=>show(title,items,compare));button.disabled=!items.length;card.append(button);return card;
+  }
+  el('cases').replaceChildren(
+    diagnosis('Found the article, still needed help',vpn.length?vpnTickets+' of '+vpn.length+' VPN journeys with an article view led to a ticket.':'No VPN article views in this selection.',vpn,'Inspect VPN journeys','Reconnect to the VPN'),
+    diagnosis("The article existed, the phrase couldn't find it",!payroll.length?'No payroll journeys in this selection':cases.length?'“change bank details” returned zero results in '+cases.length+' of '+payroll.length+' payroll journeys.':'No matching zero-result phrase in this selection.',cases,cases.length===2?'Two journeys, same phrase':'Inspect payroll evidence',cases.length===2?'Two journeys, same phrase':'Payroll evidence',true)
+  );
   el('metrics').replaceChildren(...[
-    ['No matched ticket',percent(unmatched.length,n),unmatched.length+' of '+n+' journeys',unmatched],
-    ['Ticket after view',percent(esc.length,viewed.length),esc.length+' of '+viewed.length+' viewed journeys',esc],
-    ['Zero-result searches',percent(dead.length,searches.length),dead.length+' of '+searches.length+' searches',dead.map(x=>x.j)],
-    ['Eligible journeys',String(n),new Set(rows.map(j=>j.employee_id)).size+' employees in scope',rows]
+    ['Search journeys',String(n),new Set(rows.map(j=>j.employee_id)).size+' employees',rows],
+    ['Reached an article',percent(viewed.length,n),viewed.length+' of '+n+' journeys',viewed],
+    ['Ticket after view',percent(esc.length,viewed.length),esc.length+' of '+viewed.length+' opened journeys',esc],
+    ['No article viewed',percent(no.length,n),no.length+' of '+n+' journeys',no]
   ].map(([label,value,note,items])=>{
-    const card=action('',()=>show(label,items));card.className='metric';card.append(node('span',label),node('strong',value),node('small',note));return card;
+    const card=action('',()=>show(label,items));card.className='metric';card.append(node('span',label),node('strong',value),node('small',note),node('small','View journeys →'));return card;
   }));
   el('services').replaceChildren(...['IT','HR'].map(service=>{
     const group=rows.filter(j=>j.service===service),panel=node('section');
     panel.append(node('h3',service+' sessions'),node('p',group.length+' eligible journeys'));
-    for(const [label,items] of [['Started in the KB',group],['Opened an article',group.filter(j=>j.first_view)],['Read for 60+ seconds',group.filter(j=>j.searches.some(s=>s.time_on_page_sec>=60))],['Ticket after view',group.filter(j=>j.ticket_after_view)]])
-      panel.append(bar(label,items.length,group.length,false,()=>show(service+' · '+label,items)));
+    const opened=group.filter(j=>j.first_view),tickets=opened.filter(j=>j.ticket_after_view);
+    const scale=Math.max(...['IT','HR'].map(s=>rows.filter(j=>j.service===s).length));
+    for(const [label,items] of [['Searched',group],['Got results',group.filter(j=>j.had_results)],['Opened an article',opened]]){
+      const stage=bar(label,items.length,scale,false,()=>show(service+' · '+label,items));
+      stage.lastChild.textContent=items.length+' of '+group.length+' · '+percent(items.length,group.length);
+      panel.append(stage);
+    }
+    panel.append(action('Escalation after view · '+tickets.length+' of '+opened.length,()=>show(service+' · Escalation after view',tickets)));
     return panel;
   }));
-  el('ranking').replaceChildren(...ranked.map(([title,r])=>bar(title,r.filter(j=>j.ticket_after_view).length,r.length,false,()=>show(title,r))));
-  for(const [index,row] of [...el('ranking').children].entries())row.lastChild.textContent=percent(ranked[index][1].filter(j=>j.ticket_after_view).length,ranked[index][1].length);
-  if(!ranked.length)el('ranking').append(node('p','No articles viewed.'));
+  el('vocab-summary').textContent=dead.length+' of '+searches.length+' searches returned nothing ('+percent(dead.length,searches.length)+').';
+  const support=payroll.filter(j=>j.searches.some((s,i)=>s.query_text==='payslip' && s.result_count>0 && !s.clicked_article_id && j.searches[i+1]?.query_text==='direct deposit'));
+  el('supporting').replaceChildren();
+  if(support.length)el('supporting').append(action('Jan 9 supporting evidence · “payslip” returned four results. The employee tried “direct deposit” next.',()=>show('Payroll vocabulary · payslip',support)));
   const searchTable=node('table'),head=searchTable.createTHead().insertRow();
   for(const name of ['Time (UTC)','Search phrase','Department','Next observed action','Delay']){const h=node('th',name);h.scope='col';head.append(h);}
   const logs=searchTable.createTBody();
@@ -123,23 +166,16 @@ function render(){
     tr.insertCell().textContent=next?'Searched “'+next.query_text+'”':ticket?'Filed a ticket':'No further event';
     tr.insertCell().textContent=time?Math.round((Date.parse(time)-Date.parse(step.searched_at))/60000)+' min':'—';
   }
+  for(const row of logs.rows)Array.from(row.cells).forEach((cell,i)=>cell.dataset.label=head.cells[i].textContent);
   el('log').replaceChildren(dead.length?searchTable:node('p','No zero-result searches in this selection.'));
-  const cohort=[...groups(viewed,j=>j.service+' · '+ageOf(j))];
-  el('cohorts').replaceChildren(...cohort.map(([s,r])=>bar(s,r.filter(j=>j.ticket_after_view).length,r.length,true,()=>show(s,r))));
-  if(!cohort.length)el('cohorts').append(node('p','No eligible viewed journeys.'));
-  el('tabs').replaceChildren(...views.map(s=>{const b=action(s,()=>{tab=s;render();[...el('tabs').children].find(x=>x.textContent===s).focus()});b.setAttribute('aria-pressed',s===tab);return b}));
-  let headings,entries=[];
-  if(tab===views[0]){
-    headings=['Zero-result phrase','Searches','Recovered on next search','Ended then ticketed'];
-    const events=rows.flatMap(j=>j.searches.map((s,i)=>({j,s,next:j.searches[i+1]}))).filter(x=>x.s.result_count===0);
-    for(const [term,r] of groups(events,x=>x.s.query_text.trim().toLowerCase()))entries.push([term,r.map(x=>x.j),r.length,r.filter(x=>x.next?.clicked_article_id).length,r.filter(x=>!x.next&&x.j.ticketed).length]);
-  }else if(tab===views[1]){
-    headings=['Article','Age at view','Viewed journeys','Ticket after view'];
-    for(const [title,r] of groups(viewed,j=>j.title))entries.push([title,r,ageOf(r[0]),r.length,r.filter(j=>j.ticket_after_view).length]);
-  }else{
-    headings=['Department / topic','Exit path','Journeys','Followed by ticket'];
-    for(const r of groups(no,j=>JSON.stringify([j.department,j.topic,j.had_results])).values()) entries.push([r[0].department+' / '+r[0].topic,r,r[0].had_results?'Results, no click':'Zero results',r.length,r.filter(j=>j.ticketed).length]);
-  }
+  const headings=['Article','Service','Age at last view','Viewed journeys','Ticket after view','Action'];
+  const entries=ranked.map(([title,r])=>{
+    const tickets=r.filter(j=>j.ticket_after_view).length;
+    const ages=r.map(j=>j.age_days);
+    const age=Math.min(...ages)===Math.max(...ages)?ages[0]:Math.min(...ages)+'–'+Math.max(...ages);
+    const fix=tickets?'Review recovery steps':r[0].topic==='pay' && cases.length?'Test search wording':'Monitor';
+    return [title,r,r[0].service,age+' days',r.length,tickets+' of '+r.length+' · '+percent(tickets,r.length),fix];
+  });
   const table=node('table'),thead=table.createTHead().insertRow();
   headings.forEach(h=>{const th=node('th',h);th.scope='col';thead.append(th)});
   const tbody=table.createTBody();
