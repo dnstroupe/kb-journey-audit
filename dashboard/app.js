@@ -41,9 +41,52 @@ function bar(label,n,d,dot=false,select=null) {
   if(d){const mark=node(dot?'b':'i');mark.style[dot?'left':'width']=100*n/d+'%';track.append(mark);}
   row.append(select?action(label,select):node('span',label),track,node('strong',dot?n+'/'+d:String(n)));return row;
 }
+// The four terminal groups partition the filtered population. Ribbon widths
+// encode journey counts on a common scale at every stage.
+function renderMap(rows) {
+  const map = el('map');
+  map.replaceChildren();
+  const viewed = rows.filter(j => j.first_view);
+  el('atlasSummary').textContent = rows.length
+    ? viewed.length + ' of ' + rows.length + ' journeys reached an article. Select an outcome to inspect the event history.'
+    : 'No journeys match these filters.';
+  if (!rows.length) return;
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 580 230');
+  svg.setAttribute('aria-hidden', 'true');
+  map.append(svg);
+  const colors = ['#61e2c0', '#efb077', '#abb5db', '#efb077'];
+  const labels = ['No matched ticket', 'Ticket after view', 'No view or ticket', 'Ticket without view'];
+  const groups = [viewed.filter(j => !j.ticket_after_view), viewed.filter(j => j.ticket_after_view),
+    rows.filter(j => !j.first_view && !j.ticketed), rows.filter(j => !j.first_view && j.ticketed)];
+  let cursor = 115 - 24;
+  const upper = 72 - 24 * viewed.length / rows.length;
+  const lower = 169 - 24 * (rows.length - viewed.length) / rows.length;
+  let offsets = [upper, lower];
+  groups.forEach((group, i) => {
+    const side = i < 2 ? 0 : 1;
+    const width = group.length * 48 / rows.length;
+    const y = cursor + width / 2, mid = offsets[side] + width / 2, end = 36 + i * 52;
+    if (width) {
+      const path = document.createElementNS(ns, 'path');
+      path.setAttribute('d', 'M 6 ' + y + ' C 100 ' + y + ' 125 ' + mid + ' 225 ' + mid + ' S 340 ' + end + ' 426 ' + end);
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', colors[i]);
+      path.setAttribute('stroke-width', width);
+      svg.append(path);
+    }
+    cursor += width;
+    offsets[side] += width;
+    const button = action(labels[i] + ' · ' + group.length, () => show(labels[i], group));
+    button.className = 'endpoint'; button.style.top = (end / 230 * 100) + '%';
+    button.disabled = !group.length; map.append(button);
+  });
+}
 function render(){
   const rows=data.filter(j=>{const day=j.started_at.slice(0,10);return (!el('start').value||day>=el('start').value)&&(!el('end').value||day<=el('end').value)&&[['department',j.department],['service',j.service],['age',ageOf(j)]].every(([k,v])=>el(k).value==='All'||el(k).value===v)});
   const viewed=rows.filter(j=>j.first_view), esc=viewed.filter(j=>j.ticket_after_view), no=rows.filter(j=>!j.first_view), n=rows.length;
+  renderMap(rows);
   el('metrics').replaceChildren(...[['Search journeys',n,'Eligible journeys'],['Reached an article',percent(viewed.length,n),viewed.length+' of '+n+' journeys'],['Ticket after article view',percent(esc.length,viewed.length),esc.length+' of '+viewed.length+' viewed journeys'],['No article viewed',percent(no.length,n),no.length+' of '+n+' journeys']].map(([a,b,c])=>{let card=node('article');card.append(node('span',a),node('strong',b),node('span',c));return card}));
   el('funnel').replaceChildren(...[['Search started',rows],['Results returned',rows.filter(j=>j.had_results)],['Article viewed',viewed],['Ticket after view',esc]].map(([s,r])=>bar(s,r.length,n,false,()=>show(s,r))));
   const cohort=[...groups(viewed,j=>j.service+' · '+ageOf(j))];
