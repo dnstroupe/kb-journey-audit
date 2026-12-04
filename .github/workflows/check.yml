@@ -24,3 +24,13 @@ jobs:
         run: |
           psql -XAt -v ON_ERROR_STOP=1 -f sql/dashboard_data.sql > /tmp/actual.json
           diff <(jq -S . /tmp/actual.json) <(jq -S . dashboard/journeys.json)
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exercise the dashboard in Chrome
+        run: |
+          python3 -m venv /tmp/audit-browser
+          /tmp/audit-browser/bin/pip install selenium==4.31.0
+          python3 -m http.server 8000 --bind 127.0.0.1 >/tmp/audit-server.log 2>&1 &
+          /tmp/audit-browser/bin/python tests/dashboard.py

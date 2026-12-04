@@ -56,8 +56,8 @@ function renderMap(rows) {
   svg.setAttribute('viewBox', '0 0 580 230');
   svg.setAttribute('aria-hidden', 'true');
   map.append(svg);
-  const colors = ['#61e2c0', '#efb077', '#abb5db', '#efb077'];
-  const labels = ['No matched ticket', 'Ticket after view', 'No view or ticket', 'Ticket without view'];
+  const colors = ['#c9b4ff', '#efb077', '#abb5db', '#efb077'];
+  const labels = ['Viewed, no ticket', 'Ticket after view', 'No view or ticket', 'Ticket without view'];
   const groups = [viewed.filter(j => !j.ticket_after_view), viewed.filter(j => j.ticket_after_view),
     rows.filter(j => !j.first_view && !j.ticketed), rows.filter(j => !j.first_view && j.ticketed)];
   let cursor = 115 - 24;
@@ -92,7 +92,8 @@ function render(){
   const unmatched = rows.filter(j=>!j.ticketed);
   const ranked = [...groups(viewed,j=>j.title)].sort((a,b)=>rate(b[1])-rate(a[1]));
   function rate(items){return items.filter(j=>j.ticket_after_view).length/items.length;}
-  el('finding').textContent = n ? esc.length+' of '+viewed.length+' viewed journeys led to a same-topic ticket. '+(esc.length ? 'Start with '+ranked[0][0]+'.' : 'No post-view tickets appear in this selection.') : 'No journeys match this selection.';
+  const reversedDates = el('start').value && el('end').value && el('start').value > el('end').value;
+  el('finding').textContent = reversedDates ? 'Choose an end date on or after the start date.' : n && !viewed.length ? 'No journeys in this selection reached an article.' : n ? esc.length+' of '+viewed.length+' viewed journeys led to a same-topic ticket. '+(esc.length ? 'Start with '+ranked[0][0]+'.' : 'No post-view tickets appear in this selection.') : 'No journeys match this selection.';
   el('metrics').replaceChildren(...[
     ['No matched ticket',percent(unmatched.length,n),unmatched.length+' of '+n+' journeys',unmatched],
     ['Ticket after view',percent(esc.length,viewed.length),esc.length+' of '+viewed.length+' viewed journeys',esc],
@@ -152,7 +153,7 @@ try{
 
 const railLinks=[...document.querySelectorAll('.rail nav a')];
 function selectSection(){
-  const current=railLinks.filter(a=>document.querySelector(a.hash).getBoundingClientRect().top<innerHeight*.4).pop()||railLinks[0];
+  const current=railLinks.filter(a=>document.querySelector(a.hash)?.getBoundingClientRect().top<innerHeight*.4).pop()||railLinks[0];
   for(const a of railLinks){if(a===current)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current');}
 }
 window.addEventListener('scroll',selectSection,{passive:true});
