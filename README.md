@@ -1,7 +1,7 @@
 # After the Search
 ## A PostgreSQL audit of employee self-service
 
-[Open the interactive dashboard](https://dnstroupe.github.io/kb-journey-audit/dashboard/) · [Open the editable Figma design](https://www.figma.com/design/G8U6Lcc9NBEJp7df19JyPW/?node-id=1-697) · [Play the Figma prototype](https://www.figma.com/proto/G8U6Lcc9NBEJp7df19JyPW/After-the-Search?node-id=1-697&starting-point-node-id=1%3A697)
+[Open the interactive dashboard](https://dnstroupe.github.io/kb-journey-audit/dashboard/) · [Open the editable Figma design](https://www.figma.com/design/G8U6Lcc9NBEJp7df19JyPW/?node-id=5-110) · [Play the journey explorer prototype](https://www.figma.com/proto/G8U6Lcc9NBEJp7df19JyPW/After-the-Search?node-id=1-697&starting-point-node-id=1%3A697)
 
 [![Editable dashboard overview with journey funnel and article-age cohort plot](assets/dashboard-preview.png)](https://dnstroupe.github.io/kb-journey-audit/dashboard/)
 
