@@ -1,0 +1,26 @@
+name: Verify the audit
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  sql:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: fixture
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: fixture
+    steps:
+      - uses: actions/checkout@v4
+      - run: psql -X -v ON_ERROR_STOP=1 -f sql/01_data.sql -f sql/02_journeys.sql -f sql/03_questions.sql -f sql/check.sql
+      - name: Verify dashboard data matches the SQL export
+        run: |
+          psql -XAt -v ON_ERROR_STOP=1 -f sql/dashboard_data.sql > /tmp/actual.json
+          diff <(jq -S . /tmp/actual.json) <(jq -S . dashboard/journeys.json)
