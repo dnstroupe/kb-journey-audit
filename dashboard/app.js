@@ -73,7 +73,7 @@ function renderMap(rows) {
   svg.setAttribute('viewBox', '0 0 580 230');
   svg.setAttribute('aria-hidden', 'true');
   map.append(svg);
-  const colors = ['#c9b4ff', '#efb077', '#abb5db', '#efb077'];
+  const colors = ['var(--view-ribbon)', 'var(--ticket-ribbon)', 'var(--exit-ribbon)', 'var(--ticket-ribbon)'];
   const labels = ['Viewed, no ticket', 'Ticket after view', 'No view or ticket', 'Ticket without view'];
   const groups = [viewed.filter(j => !j.ticket_after_view), viewed.filter(j => j.ticket_after_view),
     rows.filter(j => !j.first_view && !j.ticketed), rows.filter(j => !j.first_view && j.ticketed)];

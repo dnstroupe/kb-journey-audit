@@ -53,6 +53,16 @@ with webdriver.Chrome(options=options) as browser:
     for width in [390, 720, 1024, 1440]:
         browser.set_window_size(width, 900)
         assert browser.execute_script('return document.documentElement.scrollWidth <= innerWidth'), width
+        summary = one('details summary')
+        summary.send_keys(Keys.ENTER)
+        assert one('details p').is_displayed()
+        for prop in ['font-family', 'font-size', 'line-height', 'color']:
+            assert one('details p').value_of_css_property(prop) == one('.release p').value_of_css_property(prop), prop
+        assert one('details p').value_of_css_property('color') == 'rgba(96, 95, 113, 1)'
+        assert summary.value_of_css_property('outline-color') == 'rgba(101, 68, 190, 1)'
+        assert summary.value_of_css_property('outline-style') == 'solid'
+        assert one('footer a').value_of_css_property('color') == 'rgba(101, 68, 190, 1)'
+        summary.send_keys(Keys.ENTER)
     browser.set_window_size(390,900)
     for text in ['Filed a ticket','30 min']:
         cell = browser.find_element(By.XPATH, f'//div[@id="log"]//td[text()="{text}"]')
