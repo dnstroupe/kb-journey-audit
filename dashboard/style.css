@@ -140,3 +140,10 @@ footer a { display: inline-flex; align-items: center; min-height: 44px; }
   #log td { border: 0; padding: 4px; }
   #log td::before { content: attr(data-label); display: inline-block; font-weight: 600; margin-right: 8px; }
 }
+
+.rail .back { min-height: 36px; margin-top: 4px; padding: 0 12px; font-size: var(--caption); color: #cfcbe0; text-decoration: underline; text-underline-offset: .2em; }
+.rail .back:first-of-type { margin-top: 16px; }
+@media(max-width:720px) {
+  .rail .back { display: inline-flex; min-height: 44px; margin: 0 8px 0 0; padding: 0 4px; }
+  .rail .back:first-of-type { margin-top: 4px; }
+}
