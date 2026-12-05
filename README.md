@@ -1,7 +1,7 @@
 # After the Search
 ## A PostgreSQL audit of employee self-service
 
-[Open the interactive dashboard](https://dnstroupe.github.io/kb-journey-audit/dashboard/) · [Open the editable Figma design](https://www.figma.com/design/G8U6Lcc9NBEJp7df19JyPW/?node-id=5-110) · [Play the payroll comparison prototype](https://www.figma.com/proto/G8U6Lcc9NBEJp7df19JyPW/After-the-Search?node-id=5-110&starting-point-node-id=5%3A110)
+[Read the case study](https://dnstroupe.github.io/data-design-portfolio/after-the-search.html) · [Open the interactive dashboard](https://dnstroupe.github.io/kb-journey-audit/dashboard/) · [Open the editable Figma design](https://www.figma.com/design/G8U6Lcc9NBEJp7df19JyPW/?node-id=5-110) · [Play the payroll comparison prototype](https://www.figma.com/proto/G8U6Lcc9NBEJp7df19JyPW/After-the-Search?node-id=5-110&starting-point-node-id=5%3A110)
 
 [![Dashboard overview showing journey KPIs and the VPN and payroll diagnoses](assets/dashboard-preview.png)](https://dnstroupe.github.io/kb-journey-audit/dashboard/)
 
